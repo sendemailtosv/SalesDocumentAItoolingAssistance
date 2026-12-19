@@ -527,3 +527,7 @@ This folder is a clone of `sales-assis-dest_aicore` with its own MTA ID, module,
 - Fallbacks: no tool chosen, a model error, or an invented number -> the earlier JSON extractor handles the sentence. `LLM_TOOL_CALLING=false` switches the feature off.
 
 **Not yet done in this variant:** deployed test against AI Core (function-calling support of the configured model is unverified; the default `gpt-4o-mini` supports it), flowchart and animation updates.
+
+### Greeting (1.4.1)
+
+On launch the assistant greets the logged-in user by full name and time of day ("Good morning / afternoon / evening, <name>!"), asks "What can I help you with today?", lists what it can do, and writes the message live (typewriter effect). The name comes from `GET /me` (same XSUAA authentication as `/chat`; `given_name` + `family_name` of the JWT, else `name`, else made from the e-mail). The time of day is the browser's local time. If `/me` does not answer within 2.5 s the greeting is shown without a name. A message sent while the text is still being written shows the rest at once. The approuter route `^/me$` was added to `xs-app.json`.
