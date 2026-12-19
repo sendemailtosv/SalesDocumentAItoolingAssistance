@@ -1,6 +1,6 @@
 specVersion: "4.0"
 metadata:
-  name: sales.assistdestaicore
+  name: sales.assisttools
 type: application
 server:
   customMiddleware:

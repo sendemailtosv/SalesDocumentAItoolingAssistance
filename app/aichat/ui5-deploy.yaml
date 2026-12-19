@@ -1,7 +1,7 @@
 # Build configuration used for the Cloud Foundry / Work Zone deployment (npm run build)
 specVersion: "4.0"
 metadata:
-  name: sales.assistdestaicore
+  name: sales.assisttools
 type: application
 resources:
   configuration:
@@ -15,5 +15,5 @@ builder:
     - name: ui5-task-zipper
       afterTask: generateCachebusterInfo
       configuration:
-        archiveName: salesassistdestaicore   # = app id "sales.assistdestaicore" without dots (HTML5 repo naming rule)
+        archiveName: salesassisttools   # = app id "sales.assisttools" without dots (HTML5 repo naming rule)
         relativePaths: true

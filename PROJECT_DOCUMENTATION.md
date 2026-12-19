@@ -1,6 +1,6 @@
 # Sales Order AI Assistant - Project Documentation
 
-Project folder: `sales-assis-dest_aicore`  |  MTA id: `sales-assist-dest-aicore`  |  Documented build: **1.3.6**
+Project folder: `sales-assis-dest_aicore`  |  MTA id: `sales-assist-tools`  |  Documented build: **1.3.6**
 
 > The diagrams use [Mermaid](https://mermaid.js.org). They render in GitHub / GitLab, and in VS Code with the
 > "Markdown Preview Mermaid Support" extension. Section 6.1 also has a plain-text diagram.
@@ -16,6 +16,7 @@ A chat assistant, embedded in **SAP Build Work Zone**, that talks to **S/4HANA**
 | Create a sales order **with reference to a quotation** | "Create a sales order" -> asks for the quotation number |
 | Show recent orders, with or without item details | "get me orders from past 10 days", "item details of each of the above orders" |
 | Show "my" orders | "get my recent order" |
+| **Fetch a quotation and create the order in one sentence** (NEW): the newest (open) quotation is fetched, then the user is asked to confirm | "fetch the recent open quote and create an order for it" -> (type question) -> quotation shown -> "Shall I create a sales order from quotation 2000123456?" -> "yes" starts the normal create-order dialogue |
 | List quotations (latest, N, mine, open = no sales order yet). **Asks which type first**: the types starting with Z and their descriptions are read from S/4HANA | "show my open quotes" -> "Which type of open quotations?" -> "2" or "ZQT1" or "all types" |
 | Check an order's status / details (incl. referenced quotation) | "check status of order 3000000030" |
 
@@ -57,10 +58,10 @@ BTP services and resources (from `mta.yaml`):
 
 | Resource | Service / plan | Purpose |
 |---|---|---|
-| `sales-assist-dest-aicore-xsuaa` | xsuaa / application | Scope `$XSAPPNAME.User`, role collection `AIChat_User` (assigned to users through IAS); validates the user's JWT. Trusts IAS, not Entra ID directly |
-| `sales-assist-dest-aicore-destination` | destination / lite | Holds the `srv-api` destination; read by the backend for `S4HANA`, `aicore`, IAS |
-| `sales-assist-dest-aicore-connectivity` | connectivity / lite | Proxy to the Cloud Connector for `OnPremise` destinations |
-| `sales-assist-dest-aicore-html5-repo-host` | html5-apps-repo / app-host | Stores the UI5 app for the managed approuter |
+| `sales-assist-tools-xsuaa` | xsuaa / application | Scope `$XSAPPNAME.User`, role collection `AIChat_User` (assigned to users through IAS); validates the user's JWT. Trusts IAS, not Entra ID directly |
+| `sales-assist-tools-destination` | destination / lite | Holds the `srv-api` destination; read by the backend for `S4HANA`, `aicore`, IAS |
+| `sales-assist-tools-connectivity` | connectivity / lite | Proxy to the Cloud Connector for `OnPremise` destinations |
+| `sales-assist-tools-html5-repo-host` | html5-apps-repo / app-host | Stores the UI5 app for the managed approuter |
 
 ---
 
@@ -185,7 +186,7 @@ to `chat`, keeps the returned `context`, shows chips and the typing indicator), 
         v
  Managed approuter (Work Zone)     user already signed in: Entra ID (authentication) via IAS proxy (roles);
         |                          route ^/chat -> destination
-        |                          sales-assist-dest-aicore-srv-api  (OAuth2UserTokenExchange, timeout 120 s)
+        |                          sales-assist-tools-srv-api  (OAuth2UserTokenExchange, timeout 120 s)
         v
  FastAPI  main.py  POST /chat      Depends(require_auth)  -> sap-xssec validates JWT + scope
         |
@@ -263,7 +264,7 @@ sequenceDiagram
 |---|---|---|---|
 | 1 | User types a message; the controller posts `{message, context}` to the relative URL `chat` | `Main.controller.js` `_send` | - |
 | 2 | Managed approuter matches route `^/chat(.*)$`. The user signed in earlier: Work Zone redirects to SAP Cloud Identity Services (IAS, the identity proxy), which federates the login to **Azure Entra ID** (authentication: password, MFA). IAS then supplies the **authorization** (roles / groups assigned to the user, mapped to role collection `AIChat_User`) | `webapp/xs-app.json` | IAS -> Entra ID, XSUAA |
-| 3 | Approuter calls destination `sales-assist-dest-aicore-srv-api`, exchanges the user token for one valid for this app's XSUAA (OAuth2UserTokenExchange), waits up to 120 s | `mta.yaml` | Destination service |
+| 3 | Approuter calls destination `sales-assist-tools-srv-api`, exchanges the user token for one valid for this app's XSUAA (OAuth2UserTokenExchange), waits up to 120 s | `mta.yaml` | Destination service |
 | 4 | FastAPI receives `POST /chat`; `require_auth` validates signature, audience, expiry, and scope `$XSAPPNAME.User` | `security_utils.py` | XSUAA keys (sap-xssec) |
 | 5 | `ChatbotService(user_token)` creates a per-request `SAPService` / `SAPAuth` and a lazy `LLMExtractor` | `chatbot_service.py` | - |
 | 6 | **Routing** (section 6.4) | `process_message` | - |
@@ -343,6 +344,8 @@ filter) and the reply says so. A single latest order also triggers `GET A_SalesO
 ### 6.6a Quotation lists and the type question
 
 `handle_recent_quotations` serves "latest quote", "5 quotes", "my quotes" and "open quotes" (no sales order yet, by `SAP_QUOTE_OPEN_FILTER`). No AI call is used.
+
+**Chained request (NEW, 1.3.8):** a sentence such as "fetch the recent open quote and create an order for it" is recognised by `recent_quotes.parse_chained` (a quotation word in the first part, "create / place ... order" in the second part referring back with "it / that / from it", and no quotation number given). The newest matching quotation is read (count 1; the quotation-type question is asked first as usual and the chained flag is kept in the context), shown, and the assistant asks "Shall I create a sales order from quotation X?". The offered number travels in the context (`offer`, digits only, checked on return). "yes" starts the create-order dialogue for that quotation (the usual checks of the quotation and the questions for missing fields follow); "no" ends it. Sentences with a quotation number, or without a back-reference, are not treated as chained and behave as before.
 **Every quotation list first asks which type of quotation is meant** (`SAP_QUOTE_ASK_TYPE=false` switches this off):
 
 | Step | What happens | Call |
@@ -395,8 +398,8 @@ Intents the model can return: `create_sales_order`, `check_order_status`, `list_
 
 | Destination / service | Type, authentication | Created where | Called from | When |
 |---|---|---|---|---|
-| `sales-assist-dest-aicore-srv-api` | HTTP, `OAuth2UserTokenExchange` (via XSUAA key), timeout 120000 ms | `mta.yaml` (destination-content module) | Managed approuter | Every `/chat` request |
-| `sales_assist_dest_aicore_html_repo_host` | HTML5 app host | `mta.yaml` | Work Zone | Loading the UI |
+| `sales-assist-tools-srv-api` | HTTP, `OAuth2UserTokenExchange` (via XSUAA key), timeout 120000 ms | `mta.yaml` (destination-content module) | Managed approuter | Every `/chat` request |
+| `sales_assist_tools_html_repo_host` | HTML5 app host | `mta.yaml` | Work Zone | Loading the UI |
 | `S4HANA` | HTTP, `BasicAuthentication` **or** `PrincipalPropagation` (OnPremise), property `sap-client` | BTP cockpit (subaccount) | `destination_utils.get_s4hana_connection` -> `SAPAuth` | Every S/4HANA call |
 | `aicore` | HTTP, `OAuth2ClientCredentials`, URL headers for model / resource group / deployment | BTP cockpit | `aicore_utils.configure_aicore_env` | First AI call, then cached 5 min |
 | `Identity_Authentication_Connectivity_IDS` | HTTP, URL `https://<tenant>.accounts.ondemand.com/scim`, Basic or OAuth | BTP cockpit | `identity_utils.lookup_login_name` | "my orders" (result cached 1 hour) |
@@ -493,9 +496,9 @@ open so "try again" works. The UI maps backend HTTP errors (401, 403, 502, 503, 
 ## 13. Build and deploy
 
 ```
-mbt build -t mta_archives --mtar sales-assist-dest-aicore_<version>.mtar
-cf deploy mta_archives\sales-assist-dest-aicore_<version>.mtar
-cf mtas ; cf app sales-assist-dest-aicore-srv ; cf logs sales-assist-dest-aicore-srv --recent
+mbt build -t mta_archives --mtar sales-assist-tools_<version>.mtar
+cf deploy mta_archives\sales-assist-tools_<version>.mtar
+cf mtas ; cf app sales-assist-tools-srv ; cf logs sales-assist-tools-srv --recent
 GET <srv-url>/health        ->  {"status": "healthy", "order_unit": "TON", ...}
 ```
 After a UI change: update the HTML5 content in Work Zone (Channel Manager) and hard-refresh the browser (Ctrl+F5).
@@ -508,3 +511,19 @@ Raise the version in `mta.yaml` and `webapp/manifest.json` for every UI change s
 * "My orders" depends on the IAS `userName` equalling the S/4HANA user id.
 * The direct (no quotation) order logic is kept but switched off.
 * `pyproject.toml` still shows version 1.0.0; the deployed version is the MTA version.
+
+---
+
+## Tool-calling variant (1.4.0, app `sales-assist-tools`)
+
+This folder is a clone of `sales-assis-dest_aicore` with its own MTA ID, module, service-instance and xsappname names, so it deploys next to the original without replacing it.
+
+**What is different:** for a sentence the keyword rules do not recognise, the model no longer only labels the sentence as JSON. It is given four tools (`find_quotations`, `list_orders`, `check_order_status`, `start_order_dialogue`) and **chooses one with arguments** in a single model call (`integration/llm_utils.py` `choose_tool`). The code (`service/chatbot_service.py` `_route_by_tool`) validates the arguments and runs the existing handler.
+
+**Safety rules (unchanged principle):**
+- The model runs nothing and never creates an order. `start_order_dialogue` only opens the guided dialogue, which asks for missing values and for the user's confirmation.
+- A number or code the model passes (quotation, order, customer, material) must appear literally in the user's sentence, otherwise it is dropped.
+- "...and create an order for it" is `find_quotations` with `offer_order=true`: the quotation is fetched, then the user is asked "Shall I create a sales order from quotation X?" (yes / no).
+- Fallbacks: no tool chosen, a model error, or an invented number -> the earlier JSON extractor handles the sentence. `LLM_TOOL_CALLING=false` switches the feature off.
+
+**Not yet done in this variant:** deployed test against AI Core (function-calling support of the configured model is unverified; the default `gpt-4o-mini` supports it), flowchart and animation updates.

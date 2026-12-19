@@ -22,7 +22,13 @@ flowchart TD
     D1 -->|no| D2{"asks for items or details of each order<br/>AND the last reply was a list<br/>context flow recent_list<br/>NO AI call"}:::dec
     D2 -->|yes| R
 
-    D2 -->|no| AI0["LLM call 1 - extract intent and entities<br/>nlp_processor -> LLMExtractor.extract_sales_order_details"]:::ai
+    D2 -->|no| T0["NEW 1.4.0 - LLM tool call (one model call)<br/>LLMExtractor.choose_tool, tools attached<br/>skipped when LLM_TOOL_CALLING=false"]:::ai
+    T0 --> T1{"tool chosen?"}:::dec
+    T1 -->|"find_quotations<br/>offer_order=true: fetch it, ask yes or no"| Q
+    T1 -->|list_orders| R
+    T1 -->|"check_order_status<br/>number must be in the sentence"| H2
+    T1 -->|"start_order_dialogue<br/>values must be in the sentence<br/>only opens the dialogue"| H1
+    T1 -->|"no tool, error, or invented number"| AI0["LLM call 1 - extract intent and entities (fallback)<br/>nlp_processor -> LLMExtractor.extract_sales_order_details"]:::ai
     subgraph AIBOX["How the AI call works"]
         direction TB
         K1["aicore_utils.get_llm<br/>read destination aicore from the Destination service<br/>cached 5 min"]:::ai

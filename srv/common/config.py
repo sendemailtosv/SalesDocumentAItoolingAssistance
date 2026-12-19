@@ -114,6 +114,10 @@ class Config:
     # --- NEWER: AI Core is resolved through destination 'aicore' (see integration/aicore_utils.py),
     #     no longer through an 'aicore' service binding ---
     AICORE_DESTINATION_NAME = "aicore"
+    # NEW (1.4.0, tools clone): the model CHOOSES a tool (find quotations / list orders / order status / start order
+    #     dialogue) with structured arguments; code validates them and runs the existing handlers. LLM_TOOL_CALLING=false
+    #     switches it off (the JSON extractor is then used for every sentence the keyword rules do not recognise).
+    LLM_TOOL_CALLING = os.getenv("LLM_TOOL_CALLING", "true").lower() != "false"
     # The three values below are the ENVIRONMENT-VARIABLE FALLBACKS: AICORE_MODEL_NAME /
     # AICORE_RESOURCE_GROUP / AICORE_DEPLOYMENT_ID set as URL headers on the 'aicore' destination
     # take precedence; they are used only when the destination does not define them.

@@ -29,7 +29,7 @@ sap.ui.define([
     // grew below the prompt box and the whole page had to scroll. NEW: chat bubbles in a scroll container
     // above a fixed prompt box, a typing indicator, quick-reply chips and a conversation context that is
     // sent back to the backend so the assistant can ask follow-up questions (e.g. creating an order).
-    return Controller.extend("sales.assistdestaicore.controller.Main", {
+    return Controller.extend("sales.assisttools.controller.Main", {
 
         onInit: function () {
             this._context = null;      // state of an unfinished flow, echoed back by the backend
@@ -111,8 +111,8 @@ sap.ui.define([
             var that = this;
             $.ajax({
                 // relative to the app: routed by the (managed) approuter (xs-app.json -> destination
-                // sales-assist-dest-aicore-srv-api) in Work Zone, and still /chat locally (fiori-tools-proxy)
-                url: sap.ui.require.toUrl("sales/assistdestaicore/chat"),
+                // sales-assist-tools-srv-api) in Work Zone, and still /chat locally (fiori-tools-proxy)
+                url: sap.ui.require.toUrl("sales/assisttools/chat"),
                 method: "POST",
                 contentType: "application/json",
                 // NEW: 'context' carries an unfinished flow (e.g. order being collected) to the backend

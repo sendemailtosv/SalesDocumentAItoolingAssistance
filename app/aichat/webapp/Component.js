@@ -4,7 +4,7 @@ sap.ui.define([
 ], function (UIComponent, Device) {
     "use strict";
 
-    return UIComponent.extend("sales.assistdestaicore.Component", {
+    return UIComponent.extend("sales.assisttools.Component", {
         metadata: {
             manifest: "json"
         },

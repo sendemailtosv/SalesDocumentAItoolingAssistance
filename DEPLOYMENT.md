@@ -1,8 +1,8 @@
-# Deploying sales-assist-dest-aicore to SAP BTP (Cloud Foundry) and SAP Build Work Zone
+# Deploying sales-assist-tools to SAP BTP (Cloud Foundry) and SAP Build Work Zone
 
 ## Architecture
 ```
-Work Zone (managed approuter) --/chat--> destination sales-assist-dest-aicore-srv-api --> Python FastAPI (CF)
+Work Zone (managed approuter) --/chat--> destination sales-assist-tools-srv-api --> Python FastAPI (CF)
                                                                                    |  destination 'S4HANA'
                                                                                    v
                                                          Destination service -> S/4HANA OData (API_SALES_ORDER_SRV)
@@ -68,17 +68,17 @@ Rotating the AI Core key only requires editing the destination (cached for up to
 Precedence for model / resource group / deployment id: **destination URL header** > **environment variable of the same name** > built-in default.
 
 Environment fallback: set `AICORE_MODEL_NAME`, `AICORE_RESOURCE_GROUP`, `AICORE_DEPLOYMENT_ID` via
-`cf set-env sales-assist-dest-aicore-srv <NAME> <value>` + `cf restage`, the MTA extension file
+`cf set-env sales-assist-tools-srv <NAME> <value>` + `cf restage`, the MTA extension file
 (`mta-ext.example.mtaext`), or `srv/.env` for local runs. Each value is resolved independently
 (e.g. model from the destination header, resource group from the environment).
 
 ## 2. Build & deploy
 ```bash
 npm install -g mbt          # once
-mbt build                   # -> mta_archives/sales-assist-dest-aicore_1.0.0.mtar
+mbt build                   # -> mta_archives/sales-assist-tools_1.0.0.mtar
 cf login
 cp mta-ext.example.mtaext dev.mtaext    # optional env fallbacks only (no API key needed)
-cf deploy mta_archives/sales-assist-dest-aicore_1.0.0.mtar -e dev.mtaext
+cf deploy mta_archives/sales-assist-tools_1.0.0.mtar -e dev.mtaext
 ```
 (The extension file is optional now - model settings normally live on the `aicore` destination.)
 
@@ -86,7 +86,7 @@ Check: `https://<srv-route>/health` returns `{"status":"healthy",...}`.
 
 ## 3. Expose in SAP Build Work Zone
 1. Work Zone **Channel Manager** > **HTML5 Apps** > *Update Content*.
-2. **Content Manager** > *New* > *App*: pick **AI Assistant** (`sales.assistdestaicore`, semantic object `AIChat`, action `display`).
+2. **Content Manager** > *New* > *App*: pick **AI Assistant** (`sales.assisttools`, semantic object `AIChat`, action `display`).
 3. Add the app to a **Group**, create/extend a **Role** assigned to that group + app.
 4. Add the role to the **Site**; assign the role/role collection to users.
 5. **BTP cockpit > Security > Role Collections**: assign **`AIChat_User`** to every user who may use the assistant
@@ -100,7 +100,7 @@ Check: `https://<srv-route>/health` returns `{"status":"healthy",...}`.
 
 ## Folder structure (CAP layout)
 ```
-sales-assist-dest-aicore/
+sales-assist-tools/
   app/aichat/        UI5 / Fiori app (webapp/, ui5*.yaml, package.json) -> HTML5 repo -> Work Zone
   srv/               Python FastAPI service (main.py, security/, service/, integration/, common/, model/, pyproject.toml, requirements.txt (-> "."))
   db/                (not needed - no persistence; S/4HANA is accessed via destination)
@@ -114,12 +114,12 @@ sales-assist-dest-aicore/
 * The Work Zone (managed) approuter authenticates the user (route `authenticationType: xsuaa`) and forwards the
   user's JWT to the Python service (`HTML5.ForwardAuthToken`).
 * The Python service validates that JWT with `sap-xssec` against the bound XSUAA instance
-  (`sales-assist-dest-aicore-xsuaa`, [xs-security.json](xs-security.json)) and requires scope `$XSAPPNAME.User`
+  (`sales-assist-tools-xsuaa`, [xs-security.json](xs-security.json)) and requires scope `$XSAPPNAME.User`
   -> direct calls to the CF route without a valid token get `401`, without the scope `403`.
 * `/health` and `/` stay open (health check). If XSUAA is not bound on CF the service refuses `/chat` (`503`);
   locally (no `VCAP_APPLICATION`) auth is skipped with a warning.
 * Troubleshooting: if every call returns 401/403 after deployment, check the role collection assignment and the
-  `srv` logs ("Token validation failed: ..."). `AUTH_REQUIRED=false` (`cf set-env sales-assist-dest-aicore-srv AUTH_REQUIRED false`)
+  `srv` logs ("Token validation failed: ..."). `AUTH_REQUIRED=false` (`cf set-env sales-assist-tools-srv AUTH_REQUIRED false`)
   disables the check temporarily - do not leave it off in production.
 
 ## Notes

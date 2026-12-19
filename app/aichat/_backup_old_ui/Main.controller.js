@@ -5,7 +5,7 @@ sap.ui.define([
 ], function (Controller, MessageToast,  JSONModel) {
     "use strict";
 
-    return Controller.extend("sales.assistdestaicore.controller.Main", {
+    return Controller.extend("sales.assisttools.controller.Main", {
         onInit: function () {
             // Initialize JSON model to hold input and response
             this.oModel = new JSONModel({
@@ -122,9 +122,9 @@ sap.ui.define([
                 // OLD: absolute path - only works with the local UI5 proxy
                 // url: "/chat",   // your REST API
                 // NEW: resolved relative to the app, so it is routed by the (managed) approuter
-                //      xs-app.json -> destination sales-assist-dest-aicore-srv-api when running in Work Zone,
+                //      xs-app.json -> destination sales-assist-tools-srv-api when running in Work Zone,
                 //      and still resolves to /chat locally (fiori-tools-proxy).
-                url: sap.ui.require.toUrl("sales/assistdestaicore/chat"),   // your REST API
+                url: sap.ui.require.toUrl("sales/assisttools/chat"),   // your REST API
                 method: "POST",
                 contentType: "application/json",
                 data: JSON.stringify(oPayload),   // send data as JSON string

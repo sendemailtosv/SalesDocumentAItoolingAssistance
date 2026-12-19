@@ -96,6 +96,20 @@ class ChatbotService:
                 if answered is not None:
                     return answered
 
+            # NEW: the user is answering "Shall I create a sales order from quotation X?"
+            offered = recent_quotes.offered_quote(context)
+            if offered:
+                if order_flow.is_yes(user_message):
+                    return self.handle_create_sales_order({"quote_id": offered}, f"Create an order from quotation {offered}")
+                if order_flow.is_no(user_message):
+                    return ChatbotResponse(message="Okay, I won't create an order from that quotation.", success=True,
+                                           suggestions=["Show open quotations", "Create a sales order"])
+
+            # NEW: "fetch the recent open quote and create an order for it": fetch the quotation, then ask to confirm
+            chained = recent_quotes.parse_chained(user_message)
+            if chained:
+                return self.handle_recent_quotations(chained, user_message)
+
             quote_req = recent_quotes.parse_quote_request(user_message)
             if quote_req:
                 return self.handle_recent_quotations(quote_req, user_message)
@@ -110,6 +124,13 @@ class ChatbotService:
                 recent = recent_orders.request_from_context(context)
             if recent:
                 return self.handle_recent_orders(recent)
+
+            # NEW (1.4.0): the model CHOOSES a tool with structured arguments (one model call). None = no tool chosen or the
+            #     call failed -> the JSON extractor below handles the sentence exactly as before.
+            if Config.LLM_TOOL_CALLING:
+                routed = self._route_by_tool(user_message)
+                if routed is not None:
+                    return routed
 
             # Step 1: Extract sales order details using SAP AI Core
             sales_order_details = extract_sales_order_details(user_message)
@@ -150,6 +171,53 @@ class ChatbotService:
                 success=False,
                 error=str(e)
             )
+
+    # ------------------------------------------------------------------ NEW (1.4.0): tool calling
+    @staticmethod
+    def _int(v: Any) -> Optional[int]:
+        try:
+            return int(v) if v is not None and str(v).strip() != "" and int(v) >= 0 else None
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _stated(value: Any, text: str) -> bool:
+        """Guard against invented values: a number / code the model passes must literally appear in the user's sentence."""
+        return bool(str(value or "").strip()) and str(value).strip().lower() in (text or "").lower()
+
+    def _route_by_tool(self, user_message: str) -> Optional[ChatbotResponse]:
+        """The model picks ONE tool; the code validates the arguments and runs the existing handler.
+        The model never runs anything and never creates an order: 'start_order_dialogue' only opens the guided dialogue,
+        which asks for missing values and for the user's confirmation. Returns None to fall back to the JSON extractor."""
+        choice = self.openai_utils.choose_tool(user_message)
+        name, args = choice.get("name"), choice.get("args") or {}
+        if not name:
+            return None
+        if name == "find_quotations":
+            req = recent_quotes.build_request(self._int(args.get("days")), self._int(args.get("count")),
+                                              bool(args.get("mine")), bool(args.get("open_only")))
+            if args.get("offer_order"):
+                # one quotation only; the user is asked to confirm before the order dialogue starts
+                req = {**req, "count": 1, "details": True, "then_order": True}
+            return self.handle_recent_quotations(req, user_message)
+        if name == "list_orders":
+            req = recent_orders.build_request(self._int(args.get("days")), self._int(args.get("count")), bool(args.get("mine")),
+                                              items=bool(args.get("with_items")))
+            return self.handle_recent_orders(req)
+        if name == "check_order_status":
+            order_id = str(args.get("order_id") or "").strip()
+            if not self._stated(order_id, user_message):      # invented number -> let the extractor / rules decide
+                return None
+            return self.handle_check_order_status({"order_id": order_id}, user_message)
+        if name == "start_order_dialogue":
+            allowed = ("quote_id", "customer_id", "material_code", "quantity", "unit", "sales_organization", "customer_reference")
+            entities = {k: args.get(k) for k in allowed if args.get(k) not in (None, "")}
+            # every value must come from the sentence; anything the model made up is dropped
+            for k in list(entities):
+                if k not in ("quantity", "unit") and not self._stated(entities[k], user_message):
+                    entities.pop(k)
+            return self.handle_create_sales_order(entities, user_message)
+        return None
 
     def _route(self, intent: Optional[str], entities: Dict[str, Any], user_message: str) -> ChatbotResponse:
         if intent == "create_sales_order":
@@ -267,6 +335,12 @@ class ChatbotService:
             message = recent_quotes.list_message(quotes, result["total"], req, created_by, mine_unfiltered)
         if not req["open"]:
             chips.append("Show open quotations")
+        # NEW: chained request ("... and create an order for it"): ask the user to confirm the order for the newest quotation
+        if req.get("then_order"):
+            top = quotes[0]
+            return ChatbotResponse(message=message + recent_quotes.offer_text(top) + type_note, success=True, data=result,
+                                   suggestions=["Yes", "No", f"Create an order from quotation {top.get('SalesQuotation')}"][:2],
+                                   context=recent_quotes.offer_context(req, top.get("SalesQuotation")))
         return ChatbotResponse(message=message + type_note, success=True, data=result, suggestions=chips,
                                context=recent_quotes.list_context(req))
 

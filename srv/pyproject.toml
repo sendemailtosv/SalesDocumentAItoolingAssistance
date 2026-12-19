@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sales-assist-dest-aicore-srv"
+name = "sales-assist-tools-srv"
 version = "1.0.0"
 description = "S/4HANA Sales Order AI Assistant - Python service (FastAPI + LangChain)"
 requires-python = ">=3.10"

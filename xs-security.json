@@ -1,5 +1,5 @@
 {
-  "xsappname": "sales-assist-dest-aicore",
+  "xsappname": "sales-assist-tools",
   "tenant-mode": "dedicated",
   "description": "Security descriptor for the S/4HANA Sales Order AI Assistant",
   "scopes": [

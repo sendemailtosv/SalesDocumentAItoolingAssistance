@@ -1,7 +1,7 @@
 {
     "_version": "1.60.0",
     "sap.app": {
-        "id": "sales.assistdestaicore",
+        "id": "sales.assisttools",
         "type": "application",
         "i18n": "i18n/i18n.properties",
         "applicationVersion": {
@@ -51,7 +51,7 @@
             }
         },
         "rootView": {
-            "viewName": "sales.assistdestaicore.view.Main",
+            "viewName": "sales.assisttools.view.Main",
             "type": "XML",
             "async": true,
             "id": "app"
@@ -61,7 +61,7 @@
                 "routerClass": "sap.m.routing.Router",
                 "viewType": "XML",
                 "async": true,
-                "viewPath": "sales.assistdestaicore.view",
+                "viewPath": "sales.assisttools.view",
                 "controlAggregation": "pages",
                 "controlId": "app"
             },
@@ -106,6 +106,6 @@
     },
     "sap.cloud": {
         "public": true,
-        "service": "salesassistdestaicore.service"
+        "service": "salesassisttools.service"
     }
 }

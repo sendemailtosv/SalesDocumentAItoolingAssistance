@@ -96,13 +96,13 @@ Whichever option is chosen, the end result must be the same: **`ZZCDOFA` (or its
 The assistant reads the field name from the environment variable `SAP_OFA_FIELD` (default `ZZCDOFA`):
 
 ```
-cf set-env sales-assist-dest-aicore-srv SAP_OFA_FIELD YY1_OFACommittedDate_SDH     # only if the name changed
-cf restage sales-assist-dest-aicore-srv
+cf set-env sales-assist-tools-srv SAP_OFA_FIELD YY1_OFACommittedDate_SDH     # only if the name changed
+cf restage sales-assist-tools-srv
 ```
 Other mandatory custom fields that should simply be copied from the quotation to the order:
 ```
-cf set-env sales-assist-dest-aicore-srv SAP_QUOTE_COPY_FIELDS "FIELD1,FIELD2"
-cf restage sales-assist-dest-aicore-srv
+cf set-env sales-assist-tools-srv SAP_QUOTE_COPY_FIELDS "FIELD1,FIELD2"
+cf restage sales-assist-tools-srv
 ```
 
 ## 5. Authorizations
